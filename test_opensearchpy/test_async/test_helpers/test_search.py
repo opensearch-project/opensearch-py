@@ -9,6 +9,7 @@
 
 from copy import deepcopy
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from _pytest.mark.structures import MarkDecorator
@@ -35,6 +36,63 @@ async def test_execute_uses_cache() -> None:
     s._response = r
 
     assert r is await s.execute()
+
+
+async def test_count_uses_the_cached_total_when_it_is_exact(
+    mock_client: Any,
+) -> None:
+    mock_client.search = AsyncMock(
+        return_value={
+            "_shards": {"failed": 0, "successful": 10, "total": 10},
+            "hits": {"hits": [], "total": {"value": 42, "relation": "eq"}},
+            "timed_out": False,
+            "took": 123,
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 5})
+    s = search.AsyncSearch(using="mock", index="i")
+    await s.execute()
+
+    assert 42 == await s.count()
+    assert not mock_client.count.called
+
+
+async def test_count_queries_the_count_api_when_the_cached_total_is_a_lower_bound(
+    mock_client: Any,
+) -> None:
+    mock_client.search = AsyncMock(
+        return_value={
+            "_shards": {"failed": 0, "successful": 10, "total": 10},
+            "hits": {"hits": [], "total": {"value": 10000, "relation": "gte"}},
+            "timed_out": False,
+            "took": 123,
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 12345})
+    s = search.AsyncSearch(using="mock", index="i")
+    await s.execute()
+
+    assert 12345 == await s.count()
+    mock_client.count.assert_called_once_with(index=["i"], body={})
+
+
+async def test_count_queries_the_count_api_when_the_response_has_no_total(
+    mock_client: Any,
+) -> None:
+    mock_client.search = AsyncMock(
+        return_value={
+            "_shards": {"failed": 0, "successful": 10, "total": 10},
+            "hits": {"hits": []},
+            "timed_out": False,
+            "took": 123,
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 5})
+    s = search.AsyncSearch(using="mock", index="i").extra(track_total_hits=False)
+    await s.execute()
+
+    assert 5 == await s.count()
+    mock_client.count.assert_called_once_with(index=["i"], body={})
 
 
 async def test_cache_isnt_cloned() -> None:

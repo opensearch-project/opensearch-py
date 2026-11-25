@@ -57,6 +57,54 @@ def test_cache_can_be_ignored(mock_client: Any) -> None:
     mock_client.search.assert_called_once_with(index=None, body={})
 
 
+def test_count_uses_the_cached_total_when_it_is_exact(mock_client: Any) -> None:
+    mock_client.search.return_value = {
+        "_shards": {"failed": 0, "successful": 10, "total": 10},
+        "hits": {"hits": [], "total": {"value": 42, "relation": "eq"}},
+        "timed_out": False,
+        "took": 123,
+    }
+    s: Any = search.Search(using="mock", index="i")
+    s.execute()
+
+    assert 42 == s.count()
+    assert not mock_client.count.called
+
+
+def test_count_queries_the_count_api_when_the_cached_total_is_a_lower_bound(
+    mock_client: Any,
+) -> None:
+    mock_client.search.return_value = {
+        "_shards": {"failed": 0, "successful": 10, "total": 10},
+        "hits": {"hits": [], "total": {"value": 10000, "relation": "gte"}},
+        "timed_out": False,
+        "took": 123,
+    }
+    mock_client.count.return_value = {"count": 12345}
+    s: Any = search.Search(using="mock", index="i")
+    s.execute()
+
+    assert 12345 == s.count()
+    mock_client.count.assert_called_once_with(index=["i"], body={})
+
+
+def test_count_queries_the_count_api_when_the_response_has_no_total(
+    mock_client: Any,
+) -> None:
+    mock_client.search.return_value = {
+        "_shards": {"failed": 0, "successful": 10, "total": 10},
+        "hits": {"hits": []},
+        "timed_out": False,
+        "took": 123,
+    }
+    mock_client.count.return_value = {"count": 5}
+    s: Any = search.Search(using="mock", index="i").extra(track_total_hits=False)
+    s.execute()
+
+    assert 5 == s.count()
+    mock_client.count.assert_called_once_with(index=["i"], body={})
+
+
 def test_iter_iterates_over_hits() -> None:
     s: Any = search.Search()
     s._response = [1, 2, 3]
