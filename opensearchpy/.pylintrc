@@ -5,6 +5,7 @@ enable=line-too-long,
     pointless-statement,
     unspecified-encoding,
     unnecessary-dunder-call,
+    unnecessary-pass,
     assignment-from-no-return,
     unused-variable
 max-line-length=240

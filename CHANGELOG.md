@@ -11,10 +11,12 @@ Inspired from [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Added support for `trust_env` to `AsyncHttpConnection` ([886](https://github.com/opensearch-project/opensearch-py/pull/886)) 
 ### Updated APIs
 ### Changed
+- Enable the `unnecessary-pass` pylint check and remove redundant pass statements ([#1126](https://github.com/opensearch-project/opensearch-py/pull/1126))
 - Updated API spec download URL to `https://api-spec.opensearch.org` ([#1104](https://github.com/opensearch-project/opensearch-py/pull/1104))
 ### Deprecated
 ### Removed
 ### Fixed
+- Stop HTTP test servers before closing their sockets to avoid Windows worker-thread errors ([#1126](https://github.com/opensearch-project/opensearch-py/pull/1126)).
 - Fix `UnicodeEncodeError` on surrogate/emoji characters in bulk chunk sizing by passing `surrogatepass` error handler ([#1086](https://github.com/opensearch-project/opensearch-py/pull/1086))
 ### Security
 - Refresh `samples/` and `benchmarks/` poetry locks and pin fixed transitive floors to clear all outstanding dependency CVE findings: aiohttp `>=3.14.1` (CVE-2026-54273..54280 et al.), urllib3 `>=2.7.0` (CVE-2025-50181/-50182/-66418/-66471, CVE-2026-21441/-44431/-44432), requests `>=2.33.0` (CVE-2024-47081, CVE-2026-25645), and idna `>=3.18` (CVE-2026-45409) ([#1082](https://github.com/opensearch-project/opensearch-py/pull/1082))

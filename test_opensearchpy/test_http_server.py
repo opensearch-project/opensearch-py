@@ -67,7 +67,7 @@ class TestHTTPServer(HTTPServer):
         """
         if self._server_thread is None:
             return
-        self.socket.close()
         self.shutdown()
         self._server_thread.join()
+        self.server_close()
         self._server_thread = None

@@ -69,7 +69,6 @@ class ConnectionSelector:
 
         :arg connections: list of live connections to choose from
         """
-        pass
 
 
 class RandomSelector(ConnectionSelector):

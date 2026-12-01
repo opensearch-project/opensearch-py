@@ -8,6 +8,7 @@ enable=line-too-long,
     missing-param-doc,
     differing-param-doc,
     unnecessary-dunder-call,
+    unnecessary-pass,
     assignment-from-no-return,
     unused-variable
 max-line-length=240
