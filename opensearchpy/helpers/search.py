@@ -734,8 +734,12 @@ class Search(Request):
         Return the number of hits matching the query and filters. Note that
         only the actual number is returned.
         """
-        if hasattr(self, "_response") and self._response.hits.total.relation == "eq":
-            return self._response.hits.total.value
+        if hasattr(self, "_response"):
+            # A search executed with track_total_hits=False returns hits
+            # without a total, so there is no cached count to reuse.
+            total = getattr(self._response.hits, "total", None)
+            if total is not None and total.relation == "eq":
+                return total.value
 
         opensearch = get_connection(self._using)
 
