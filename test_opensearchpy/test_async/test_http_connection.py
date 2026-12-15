@@ -25,9 +25,12 @@
 #  under the License.
 
 
+import os
+import ssl
 from typing import Any, Dict, Optional
 from unittest import mock
 
+import certifi
 import pytest
 import yarl
 from multidict import CIMultiDict
@@ -164,3 +167,26 @@ class TestAsyncHttpConnection:
         await conn._create_aiohttp_session()
         assert conn.session
         assert conn.session.trust_env
+
+    @mock.patch.dict(
+        os.environ, {"SSL_CERT_FILE": "/nonexistent/ca.pem", "SSL_CERT_DIR": ""}
+    )
+    def test_ca_certs_used_when_default_ca_certs_invalid(self) -> None:
+        conn = AsyncHttpConnection(use_ssl=True, ca_certs=certifi.where())
+        assert conn._ssl_context.verify_mode == ssl.CERT_REQUIRED
+
+    @mock.patch.dict(
+        os.environ, {"SSL_CERT_FILE": "/nonexistent/ca.pem", "SSL_CERT_DIR": ""}
+    )
+    def test_verify_certs_false_ignores_invalid_default_ca_certs(self) -> None:
+        with pytest.warns(UserWarning, match="verify_certs=False is insecure"):
+            conn = AsyncHttpConnection(use_ssl=True, verify_certs=False)
+        assert conn._ssl_context.verify_mode == ssl.CERT_NONE
+
+    @mock.patch.dict(
+        os.environ, {"SSL_CERT_FILE": "/nonexistent/ca.pem", "SSL_CERT_DIR": ""}
+    )
+    def test_ssl_context_ignores_invalid_default_ca_certs(self) -> None:
+        ctx = ssl.create_default_context()
+        conn = AsyncHttpConnection(use_ssl=True, ssl_context=ctx)
+        assert conn._ssl_context is ctx
