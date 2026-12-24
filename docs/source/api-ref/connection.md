@@ -17,5 +17,9 @@
 ```
 
 ```{eval-rst}
+.. autoclass:: opensearchpy.AsyncHttpConnection
+```
+
+```{eval-rst}
 .. autoclass:: opensearchpy.connections
 ```

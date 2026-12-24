@@ -75,6 +75,52 @@ class AsyncHttpConnection(AIOHttpConnection):
         trust_env: Optional[bool] = False,
         **kwargs: Any,
     ) -> None:
+        """
+        Connection class for :class:`~opensearchpy.AsyncOpenSearch` using the
+        `aiohttp` library and the http protocol. Unlike
+        :class:`~opensearchpy.AIOHttpConnection`, ``http_auth`` may also be a
+        callable, which is called on every request to build the authentication
+        headers. This is how :class:`~opensearchpy.AWSV4SignerAsyncAuth` signs
+        requests for Amazon OpenSearch Service.
+
+        The underlying ``aiohttp.ClientSession`` is created on the first
+        request, so that :class:`~opensearchpy.AsyncTransport` has a chance to
+        set the event loop first.
+
+        :arg host: hostname of the node (default: localhost)
+        :arg port: port to use (integer, default: 9200)
+        :arg http_auth: optional http auth information as either ':' separated
+            string, a tuple, or a callable taking ``method``, ``url``, ``body``
+            and ``headers`` and returning the headers to send with the request
+        :arg use_ssl: use ssl for the connection if `True`
+        :arg verify_certs: whether to verify SSL certificates
+        :arg ssl_show_warn: show warning when verify certs is disabled
+        :arg ca_certs: optional path to a CA bundle file or to a directory of
+            CA certificates. Defaults to the bundle configured in the standard
+            OpenSSL environment variables, then to the one provided by certifi
+            (if available)
+        :arg client_cert: path to the file containing the private key and the
+            certificate, or cert only if using client_key
+        :arg client_key: path to the file containing the private key if using
+            separate cert and key files (client_cert will contain only the cert)
+        :arg ssl_version: version of the SSL protocol to use. Choices are:
+            SSLv23 (default) SSLv2 SSLv3 TLSv1 (see ``PROTOCOL_*`` constants in the
+            ``ssl`` module for exact options for your environment).
+        :arg ssl_assert_fingerprint: verify the supplied certificate fingerprint if not `None`
+        :arg maxsize: the number of connections which will be kept open to this
+            host (default: 10). Also accepted as ``pool_maxsize``, to match the
+            synchronous connection classes
+        :arg headers: any custom http headers to be add to requests
+        :arg ssl_context: pre-configured ``ssl.SSLContext``. When given, all
+            other SSL related arguments are ignored
+        :arg http_compress: Use gzip compression
+        :arg opaque_id: Send this value in the 'X-Opaque-Id' HTTP header
+            For tracing all requests made by this transport.
+        :arg loop: asyncio Event Loop to use with aiohttp. This is set by default to the currently running loop.
+        :arg trust_env: trust environment settings for proxy configuration,
+            authentication and similar (default: False)
+        """
+
         self.headers = {}
 
         super().__init__(
