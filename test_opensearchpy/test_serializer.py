@@ -156,6 +156,31 @@ class TestJSONSerializer(TestCase):
             )
             self.assertEqual(expected, JSONSerializer().dumps({"d": values}))
 
+    def test_serializes_numpy_datetime_zero_dimensional_array(self) -> None:
+        requires_numpy_and_pandas()
+
+        for value, unit in (
+            ("2026-01-02T03:04:05.123456", "us"),
+            ("2026-01-02T03:04:05.123456789", "ns"),
+        ):
+            self.assertEqual(
+                f'{{"d":"{value}"}}',
+                JSONSerializer().dumps(
+                    {"d": np.array(value, dtype=f"datetime64[{unit}]")}
+                ),
+            )
+
+    def test_serializes_numpy_nat_zero_dimensional_array(self) -> None:
+        requires_numpy_and_pandas()
+
+        for unit in ("us", "ns"):
+            self.assertEqual(
+                '{"d":null}',
+                JSONSerializer().dumps(
+                    {"d": np.array("NaT", dtype=f"datetime64[{unit}]")}
+                ),
+            )
+
     def test_serializes_numpy_ndarray(self) -> None:
         requires_numpy_and_pandas()
 

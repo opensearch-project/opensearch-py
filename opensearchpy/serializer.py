@@ -132,6 +132,8 @@ class JSONSerializer(Serializer):
                 # tolist() also turns datetime64[ns] values into ints, so each value
                 # goes through the np.datetime64 branch above instead.
                 if data.dtype.kind == "M":
+                    if data.ndim == 0:  # can't be iterated over
+                        return self.default(data[()])
                     return [self.default(value) for value in data]
                 return data.tolist()
         except ImportError:
