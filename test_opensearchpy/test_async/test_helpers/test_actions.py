@@ -54,9 +54,16 @@ async def test_raise_permanent_and_exhausted_errors_together() -> None:
     ]
 
 
-@pytest.mark.parametrize("raise_on_error, ignore_status", [(False, ()), (True, 429)])
-async def test_yield_rejection_after_retries(
-    raise_on_error: bool, ignore_status: object
+async def test_yield_rejection_when_raising_is_disabled() -> None:
+    await _assert_rejection_after_retries(raise_on_error=False)
+
+
+async def test_yield_rejection_when_status_is_ignored() -> None:
+    await _assert_rejection_after_retries(ignore_status=429)
+
+
+async def _assert_rejection_after_retries(
+    *, raise_on_error: bool = True, ignore_status: object = ()
 ) -> None:
     client = bulk_client((429,), (429,))
     results = [
