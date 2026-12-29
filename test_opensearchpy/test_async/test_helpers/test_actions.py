@@ -40,6 +40,57 @@ async def test_retry_only_rejected_documents_before_raising() -> None:
     assert retry.kwargs["body"].splitlines() == first.kwargs["body"].splitlines()[2:]
 
 
+async def test_delete_before_update_keeps_sources_aligned_across_retries() -> None:
+    client = Mock()
+    client.transport.serializer = JSONSerializer()
+    client.bulk = AsyncMock(
+        side_effect=[
+            {
+                "items": [
+                    {"create": {"status": 400}},
+                    {"index": {"status": 429}},
+                    {"delete": {"status": 429}},
+                    {"update": {"status": 429}},
+                ]
+            },
+            {
+                "items": [
+                    {"index": {"status": 201}},
+                    {"delete": {"status": 429}},
+                    {"update": {"status": 429}},
+                ]
+            },
+            {"items": [{"delete": {"status": 200}}, {"update": {"status": 429}}]},
+        ]
+    )
+    actions = [
+        {"_op_type": "create", "n": 1},
+        {"_op_type": "index", "n": 2},
+        {"_op_type": "delete", "_id": "3"},
+        {"_op_type": "update", "_id": "4", "doc": {"n": 4}},
+    ]
+    results = []
+    with pytest.raises(BulkIndexError) as exc:
+        async for result in async_streaming_bulk(
+            client, actions, max_retries=2, initial_backoff=0
+        ):
+            results.append(result)
+
+    assert results == [
+        (True, {"index": {"status": 201}}),
+        (True, {"delete": {"status": 200}}),
+    ]
+    assert exc.value.errors == [
+        {"create": {"status": 400, "data": {"n": 1}}},
+        {"update": {"status": 429, "data": {"doc": {"n": 4}}}},
+    ]
+    first, retry, last = [
+        call.kwargs["body"].splitlines() for call in client.bulk.await_args_list
+    ]
+    assert retry == first[2:]
+    assert last == first[4:]
+
+
 async def test_raise_permanent_and_exhausted_errors_together() -> None:
     client = bulk_client((400, 201, 429), (429,))
     with pytest.raises(BulkIndexError) as exc:
