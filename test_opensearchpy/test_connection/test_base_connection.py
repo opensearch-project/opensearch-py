@@ -42,6 +42,7 @@ from pytest import raises
 
 from opensearchpy import OpenSearch, serializer
 from opensearchpy.connection import connections
+from opensearchpy.exceptions import RequestError, TransportError
 
 
 class TestBaseConnection(TestCase):
@@ -211,3 +212,22 @@ class TestBaseConnection(TestCase):
         c.create_connection("testing", hosts=["opensearch.com"])
 
         assert c.get_connection("testing").transport.serializer is serializer.serializer
+
+    def test_raise_error_with_empty_body_uses_reason_phrase(self) -> None:
+        con = Connection()
+        for raw_data in ("", "   ", b""):
+            with raises(RequestError) as exc_info:
+                con._raise_error(400, raw_data)
+            assert exc_info.value.args[1] == "Bad Request"
+
+    def test_raise_error_with_empty_body_and_unknown_status(self) -> None:
+        con = Connection()
+        with raises(TransportError) as exc_info:
+            con._raise_error(599, "")
+        assert exc_info.value.args[1] == "HTTP 599"
+
+    def test_raise_error_keeps_nonempty_body(self) -> None:
+        con = Connection()
+        with raises(RequestError) as exc_info:
+            con._raise_error(400, "custom error")
+        assert exc_info.value.args[1] == "custom error"
