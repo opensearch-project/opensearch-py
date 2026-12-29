@@ -52,7 +52,7 @@ from ...helpers.actions import (
     _process_bulk_chunk_success,
     expand_action,
 )
-from ...helpers.errors import ScanError
+from ...helpers.errors import BulkIndexError, ScanError
 
 logger: logging.Logger = logging.getLogger("opensearchpy.helpers")
 
@@ -84,7 +84,7 @@ async def _process_bulk_chunk(
     raise_on_error: bool = True,
     ignore_status: Any = (),
     *args: Any,
-    **kwargs: Any
+    **kwargs: Any,
 ) -> AsyncGenerator[Tuple[bool, Any], None]:
     """
     Send a bulk request to opensearch and process the output.
@@ -159,7 +159,7 @@ async def async_streaming_bulk(
     yield_ok: bool = True,
     ignore_status: Any = (),
     *args: Any,
-    **kwargs: Any
+    **kwargs: Any,
 ) -> AsyncGenerator[Tuple[bool, Any], None]:
     """
     Streaming bulk consumes actions from the iterable passed in and yields
@@ -172,7 +172,8 @@ async def async_streaming_bulk(
     rejected with a ``429`` status code. To do this it will wait (**by calling
     asyncio.sleep**) for ``initial_backoff`` seconds and then,
     every subsequent rejection for the same chunk, for double the time every
-    time up to ``max_backoff`` seconds.
+    time up to ``max_backoff`` seconds. With ``raise_on_error=True``, item
+    errors are raised together after the chunk's retries finish.
 
     :arg client: instance of :class:`~opensearchpy.AsyncOpenSearch` to use
     :arg actions: iterable or async iterable containing the actions to be executed
@@ -195,6 +196,9 @@ async def async_streaming_bulk(
     :arg ignore_status: list of HTTP status code that you want to ignore
     """
 
+    if not isinstance(ignore_status, (list, tuple)):
+        ignore_status = (ignore_status,)
+
     async def map_actions() -> Any:
         async for item in aiter(actions):
             yield expand_action_callback(item)
@@ -202,6 +206,7 @@ async def async_streaming_bulk(
     async for bulk_data, bulk_actions in _chunk_actions(
         map_actions(), chunk_size, max_chunk_bytes, client.transport.serializer
     ):
+        errors = []
         for attempt in range(max_retries + 1):
             to_retry: Any = []
             to_retry_data: Any = []
@@ -218,7 +223,8 @@ async def async_streaming_bulk(
                         bulk_actions,
                         bulk_data,
                         raise_on_exception,
-                        raise_on_error,
+                        # Keep results aligned with their source actions during retries.
+                        raise_on_error and not max_retries,
                         ignore_status,
                         *args,
                         **kwargs,
@@ -226,11 +232,12 @@ async def async_streaming_bulk(
                 ):
                     if not ok:
                         action, info = info.popitem()
+                        status = info.get("status", 500)
                         # retry if retries enabled, we get 429, and we are not
                         # in the last attempt
                         if (
                             max_retries
-                            and info["status"] == 429
+                            and status == 429
                             and (attempt + 1) <= max_retries
                         ):
                             # _process_bulk_chunk expects strings so we need to
@@ -239,6 +246,10 @@ async def async_streaming_bulk(
                                 map(client.transport.serializer.dumps, data)
                             )
                             to_retry_data.append(data)
+                        elif raise_on_error and status not in ignore_status:
+                            if len(data) > 1:
+                                info["data"] = data[1]
+                            errors.append({action: info})
                         else:
                             yield ok, {action: info}
                     elif yield_ok:
@@ -254,6 +265,9 @@ async def async_streaming_bulk(
                 # retry only subset of documents that didn't succeed
                 bulk_actions, bulk_data = to_retry, to_retry_data
 
+        if errors:
+            raise BulkIndexError(f"{len(errors)} document(s) failed to index.", errors)
+
 
 async def async_bulk(
     client: Any,
@@ -261,7 +275,7 @@ async def async_bulk(
     stats_only: bool = False,
     ignore_status: Optional[Union[int, Collection[int]]] = (),
     *args: Any,
-    **kwargs: Any
+    **kwargs: Any,
 ) -> Tuple[int, Union[int, List[Any]]]:
     """
     Helper for the :meth:`~opensearchpy.AsyncOpenSearch.bulk` api that provides
@@ -322,7 +336,7 @@ async def async_scan(
     request_timeout: Any = None,
     clear_scroll: bool = True,
     scroll_kwargs: Any = None,
-    **kwargs: Any
+    **kwargs: Any,
 ) -> Any:
     """
     Simple abstraction on top of the
