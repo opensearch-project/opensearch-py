@@ -30,6 +30,7 @@ import logging
 import os
 import re
 import warnings
+from http import HTTPStatus
 from platform import python_version
 from typing import Any, Collection, Dict, Mapping, Optional, Union
 
@@ -311,6 +312,15 @@ class Connection:
                     error_message = error_message["type"]
         except (ValueError, TypeError) as err:
             logger.warning("Undecodable raw error response from server: %s", err)
+
+        if isinstance(error_message, (str, bytes)) and not error_message.strip():
+            # Some servers/proxies return an error status with an empty body
+            # (see #712). Fall back to the standard reason phrase so the
+            # exception is not raised with an empty message.
+            try:
+                error_message = HTTPStatus(status_code).phrase
+            except ValueError:
+                error_message = f"HTTP {status_code}"
 
         raise HTTP_EXCEPTIONS.get(status_code, TransportError)(
             status_code, error_message, additional_info
