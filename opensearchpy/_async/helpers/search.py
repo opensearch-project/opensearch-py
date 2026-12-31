@@ -432,8 +432,13 @@ class AsyncSearch(Request):
         Return the number of hits matching the query and filters. Note that
         only the actual number is returned.
         """
-        if hasattr(self, "_response") and self._response.hits.total.relation == "eq":
-            return self._response.hits.total.value
+        total = (
+            getattr(self._response.hits, "total", None)
+            if hasattr(self, "_response")
+            else None
+        )
+        if total is not None and getattr(total, "relation", None) == "eq":
+            return total.value
 
         opensearch = await get_connection(self._using)
 
