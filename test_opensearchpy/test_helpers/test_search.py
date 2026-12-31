@@ -57,6 +57,49 @@ def test_cache_can_be_ignored(mock_client: Any) -> None:
     mock_client.search.assert_called_once_with(index=None, body={})
 
 
+def test_count_uses_cached_exact_total(mock_client: Any) -> None:
+    mock_client.search.return_value = {
+        "hits": {
+            "total": {"value": 42, "relation": "eq"},
+            "hits": [{"_index": "documents", "_id": "1", "_source": {}}],
+        }
+    }
+    s: Any = search.Search(using="mock", index="documents")
+    s.execute()
+
+    assert s.count() == 42
+    mock_client.count.assert_not_called()
+
+
+def test_count_falls_back_to_count_api_when_total_is_missing(mock_client: Any) -> None:
+    mock_client.search.return_value = {
+        "hits": {"hits": [{"_index": "documents", "_id": "1", "_source": {}}]}
+    }
+    mock_client.count.return_value = {"count": 5}
+    s: Any = search.Search(using="mock", index="documents").extra(
+        track_total_hits=False
+    )
+    s.execute()
+
+    assert s.count() == 5
+    mock_client.count.assert_called_once_with(index=["documents"], body={})
+
+
+def test_count_falls_back_to_count_api_for_lower_bound_total(mock_client: Any) -> None:
+    mock_client.search.return_value = {
+        "hits": {
+            "total": {"value": 100, "relation": "gte"},
+            "hits": [{"_index": "documents", "_id": "1", "_source": {}}],
+        }
+    }
+    mock_client.count.return_value = {"count": 123}
+    s: Any = search.Search(using="mock", index="documents")
+    s.execute()
+
+    assert s.count() == 123
+    mock_client.count.assert_called_once_with(index=["documents"], body={})
+
+
 def test_iter_iterates_over_hits() -> None:
     s: Any = search.Search()
     s._response = [1, 2, 3]

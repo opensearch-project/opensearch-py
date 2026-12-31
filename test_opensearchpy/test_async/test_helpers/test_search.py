@@ -44,6 +44,66 @@ async def test_cache_isnt_cloned() -> None:
     assert not hasattr(s._clone(), "_response")
 
 
+async def test_count_uses_cached_exact_total(mock_client: Any) -> None:
+    from unittest.mock import AsyncMock
+
+    mock_client.search = AsyncMock(
+        return_value={
+            "hits": {
+                "total": {"value": 42, "relation": "eq"},
+                "hits": [{"_index": "documents", "_id": "1", "_source": {}}],
+            }
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 42})
+    s: Any = search.AsyncSearch(using="mock", index="documents")
+    await s.execute()
+
+    assert await s.count() == 42
+    mock_client.count.assert_not_awaited()
+
+
+async def test_count_falls_back_to_count_api_when_total_is_missing(
+    mock_client: Any,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    mock_client.search = AsyncMock(
+        return_value={
+            "hits": {"hits": [{"_index": "documents", "_id": "1", "_source": {}}]}
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 5})
+    s: Any = search.AsyncSearch(using="mock", index="documents").extra(
+        track_total_hits=False
+    )
+    await s.execute()
+
+    assert await s.count() == 5
+    mock_client.count.assert_awaited_once_with(index=["documents"], body={})
+
+
+async def test_count_falls_back_to_count_api_for_lower_bound_total(
+    mock_client: Any,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    mock_client.search = AsyncMock(
+        return_value={
+            "hits": {
+                "total": {"value": 100, "relation": "gte"},
+                "hits": [{"_index": "documents", "_id": "1", "_source": {}}],
+            }
+        }
+    )
+    mock_client.count = AsyncMock(return_value={"count": 123})
+    s: Any = search.AsyncSearch(using="mock", index="documents")
+    await s.execute()
+
+    assert await s.count() == 123
+    mock_client.count.assert_awaited_once_with(index=["documents"], body={})
+
+
 async def test_search_starts_with_no_query() -> None:
     s = search.AsyncSearch()
 
