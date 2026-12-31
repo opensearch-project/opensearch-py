@@ -739,7 +739,7 @@ class Search(Request):
             if hasattr(self, "_response")
             else None
         )
-        if getattr(total, "relation", None) == "eq":
+        if total is not None and getattr(total, "relation", None) == "eq":
             return total.value
 
         opensearch = get_connection(self._using)
