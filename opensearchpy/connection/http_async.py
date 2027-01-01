@@ -73,6 +73,7 @@ class AsyncHttpConnection(AIOHttpConnection):
         opaque_id: Optional[str] = None,
         loop: Any = None,
         trust_env: Optional[bool] = False,
+        keepalive_timeout: Optional[float] = None,
         **kwargs: Any,
     ) -> None:
         self.headers = {}
@@ -85,6 +86,7 @@ class AsyncHttpConnection(AIOHttpConnection):
             http_compress=http_compress,
             opaque_id=opaque_id,
             trust_env=trust_env,
+            keepalive_timeout=keepalive_timeout,
             **kwargs,
         )
 
@@ -310,7 +312,10 @@ class AsyncHttpConnection(AIOHttpConnection):
             cookie_jar=aiohttp.DummyCookieJar(),
             response_class=OpenSearchClientResponse,
             connector=aiohttp.TCPConnector(
-                limit=self._limit, use_dns_cache=True, ssl=self._ssl_context
+                limit=self._limit,
+                use_dns_cache=True,
+                ssl=self._ssl_context,
+                **self._connector_keepalive_kwargs(),
             ),
             trust_env=self._trust_env,
         )
