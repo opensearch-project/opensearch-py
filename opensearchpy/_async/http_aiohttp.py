@@ -29,7 +29,7 @@ import asyncio
 import os
 import ssl
 import warnings
-from typing import Any, Collection, Mapping, Optional, Union
+from typing import Any, Collection, Dict, Mapping, Optional, Union
 
 import urllib3
 
@@ -94,6 +94,7 @@ class AIOHttpConnection(AsyncConnection):
         opaque_id: Optional[str] = None,
         loop: Any = None,
         trust_env: Optional[bool] = False,
+        keepalive_timeout: Optional[float] = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -128,6 +129,9 @@ class AIOHttpConnection(AsyncConnection):
         :arg opaque_id: Send this value in the 'X-Opaque-Id' HTTP header
             For tracing all requests made by this transport.
         :arg loop: asyncio Event Loop to use with aiohttp. This is set by default to the currently running loop.
+        :arg keepalive_timeout: how long in seconds an idle connection is kept in the
+            pool before it is closed. Defaults to aiohttp's default (15 seconds). Raise it
+            to avoid opening a new TCP/TLS connection after short gaps in traffic.
         """
 
         self.headers = {}
@@ -230,6 +234,7 @@ class AIOHttpConnection(AsyncConnection):
         self._http_auth = http_auth
         self._ssl_context = ssl_context
         self._trust_env = trust_env
+        self._keepalive_timeout = keepalive_timeout
 
     async def perform_request(
         self,
@@ -357,6 +362,13 @@ class AIOHttpConnection(AsyncConnection):
             await self.session.close()
             self.session = None
 
+    def _connector_keepalive_kwargs(self) -> Dict[str, Any]:
+        """Returns ``keepalive_timeout`` for ``aiohttp.TCPConnector`` when set,
+        otherwise leaves aiohttp's default (15 seconds) in place."""
+        if self._keepalive_timeout is None:
+            return {}
+        return {"keepalive_timeout": self._keepalive_timeout}
+
     async def _create_aiohttp_session(self) -> Any:
         """Creates an aiohttp.ClientSession(). This is delayed until
         the first call to perform_request() so that AsyncTransport has
@@ -376,6 +388,7 @@ class AIOHttpConnection(AsyncConnection):
                 use_dns_cache=True,
                 enable_cleanup_closed=True,
                 ssl=self._ssl_context,
+                **self._connector_keepalive_kwargs(),
             ),
             trust_env=self._trust_env,
         )

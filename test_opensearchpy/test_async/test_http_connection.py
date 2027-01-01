@@ -152,6 +152,20 @@ class TestAsyncHttpConnection:
         )
 
     @pytest.mark.asyncio  # type: ignore
+    async def test_keepalive_timeout_is_passed_to_connector(self) -> None:
+        conn = AsyncHttpConnection(loop=get_running_loop(), keepalive_timeout=120)
+        await conn._create_aiohttp_session()
+        assert conn.session
+        assert conn.session.connector._keepalive_timeout == 120
+
+    @pytest.mark.asyncio  # type: ignore
+    async def test_keepalive_timeout_default_keeps_aiohttp_default(self) -> None:
+        conn = AsyncHttpConnection(loop=get_running_loop())
+        await conn._create_aiohttp_session()
+        assert conn.session
+        assert conn.session.connector._keepalive_timeout == 15.0
+
+    @pytest.mark.asyncio  # type: ignore
     async def test_trust_env_default_off(self) -> None:
         conn = AsyncHttpConnection(loop=get_running_loop())
         await conn._create_aiohttp_session()

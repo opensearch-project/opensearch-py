@@ -303,6 +303,20 @@ class TestAIOHttpConnection:
         assert con._trust_env is True
         assert con.session.trust_env is True
 
+    async def test_keepalive_timeout_is_passed_to_connector(self) -> None:
+        con: Any = AIOHttpConnection(keepalive_timeout=120)
+        await con._create_aiohttp_session()
+
+        assert con._keepalive_timeout == 120
+        assert con.session.connector._keepalive_timeout == 120
+
+    async def test_keepalive_timeout_default_keeps_aiohttp_default(self) -> None:
+        con: Any = AIOHttpConnection()
+        await con._create_aiohttp_session()
+
+        assert con._keepalive_timeout is None
+        assert con.session.connector._keepalive_timeout == 15.0
+
     async def test_trust_env_default_value_is_false(self) -> None:
         con = AIOHttpConnection()
         await con._create_aiohttp_session()
